@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -242,7 +241,7 @@ fun <K> MultiChoiceChip(
 /** The centred line under the chips, such as "12 of 40" with a size pill after it. */
 @Composable
 fun ResultCount(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-  Box(modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 4.dp)) {
+  Box(modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp)) {
     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
       Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Spacer(Modifier.width(8.dp))
