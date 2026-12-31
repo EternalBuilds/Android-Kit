@@ -40,6 +40,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 
 // ---------------------------------------------------------------------------------------------
 // A fast scroller for long lists, like the one in Android's Contacts and Files apps: a thumb at
@@ -85,6 +86,26 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
     }
   }
   val firstIndex by remember { derivedStateOf { state.firstVisibleItemIndex } }
+
+  // Where the thumb is while dragged, from 0 to 1. The list jumps there with scrollToItem, so
+  // only the rows that end up on screen are laid out. Scrolling by pixels instead would lay out
+  // every row in between, which with thousands of rows makes the drag lag far behind the finger.
+  var dragTo by remember { mutableStateOf<Float?>(null) }
+  LaunchedEffect(state) {
+    snapshotFlow { dragTo }.filterNotNull().collectLatest { f ->
+      val total = state.layoutInfo.totalItemsCount
+      val onScreen = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+      val last = (total - onScreen).coerceAtLeast(0)
+      if (f >= 1f) {
+        state.scrollToItem((total - 1).coerceAtLeast(0))
+        return@collectLatest
+      }
+      val position = f * last
+      val index = position.toInt().coerceIn(0, last)
+      val rowSize = state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+      state.scrollToItem(index, ((position - index) * rowSize).roundToInt())
+    }
+  }
   if (visibleFraction >= 1f) return
 
   // Shown whenever the list moves, however it moved, and while dragging; hidden after a pause.
@@ -104,7 +125,8 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
     val heightPx = with(density) { maxHeight.toPx() }
     val thumbPx = (heightPx * visibleFraction).coerceIn(with(density) { ThumbMinLength.toPx() }, heightPx)
     val trackPx = (heightPx - thumbPx).coerceAtLeast(1f)
-    val thumbY = (scrolled * trackPx).roundToInt()
+    // While dragged the thumb stays under the finger; otherwise it follows the list.
+    val thumbY = ((dragTo ?: scrolled) * trackPx).roundToInt()
 
     // The label, beside the thumb.
     val text = if (alpha > 0f) label(firstIndex) else null
@@ -133,8 +155,8 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
       }
     }
 
-    // The thumb, in a wider touch area so it is easy to grab. Dragging it scrolls the list by
-    // the same share of the list, so thumb and list move together.
+    // The thumb, in a wider touch area so it is easy to grab. Dragging it moves the list to the
+    // same share of the list, so thumb and list move together.
     Box(
         Modifier.align(Alignment.TopEnd)
             .offset { IntOffset(0, thumbY) }
@@ -143,14 +165,21 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
             .clearAndSetSemantics {}
             .pointerInput(state) {
               detectVerticalDragGestures(
-                  onDragStart = { dragging = true },
-                  onDragEnd = { dragging = false },
-                  onDragCancel = { dragging = false },
+                  onDragStart = {
+                    dragging = true
+                    dragTo = scrolled
+                  },
+                  onDragEnd = {
+                    dragging = false
+                    dragTo = null
+                  },
+                  onDragCancel = {
+                    dragging = false
+                    dragTo = null
+                  },
               ) { change, amount ->
                 change.consume()
-                val i = indicator ?: return@detectVerticalDragGestures
-                val range = (i.contentSize - i.viewportSize).toFloat()
-                state.dispatchRawDelta(amount * range / trackPx)
+                dragTo = ((dragTo ?: scrolled) + amount / trackPx).coerceIn(0f, 1f)
               }
             },
         contentAlignment = Alignment.TopEnd,
