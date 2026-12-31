@@ -10,6 +10,15 @@
     <string name="kit_source_summary">Free and open source</string>
     <string name="kit_licenses">Licenses</string>
     <string name="kit_licenses_summary">Open-source libraries used</string>
+    <string name="kit_clear">Clear</string>
+    <string name="kit_clear_search">Clear search</string>
+    <string name="kit_filter_date">Date</string>
+    <string name="kit_filter_time">Time</string>
+    <string name="kit_range">%1$s – %2$s</string>
+    <string name="kit_time_from">From</string>
+    <string name="kit_time_to">To</string>
+    <string name="kit_today">Today</string>
+    <string name="kit_yesterday">Yesterday</string>
     <string name="kit_fewer">Fewer</string>
     <string name="kit_more">More</string>
 </resources>
