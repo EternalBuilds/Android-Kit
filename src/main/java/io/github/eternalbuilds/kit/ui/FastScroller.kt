@@ -78,6 +78,8 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
     }
   }
   val canScroll by remember { derivedStateOf { state.canScrollForward || state.canScrollBackward } }
+  // Read through derivedStateOf, so the scroller recomposes only when the top item changes.
+  val firstIndex by remember { derivedStateOf { state.firstVisibleItemIndex } }
 
   // Shown while scrolling or dragging, then fades out.
   var shown by remember { mutableStateOf(false) }
@@ -106,7 +108,7 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
     }
 
     // The label, beside the thumb, while scrolling or dragging.
-    val text = if (alpha > 0f) label(state.firstVisibleItemIndex) else null
+    val text = if (alpha > 0f) label(firstIndex) else null
     AnimatedVisibility(
         visible = shown && text != null,
         enter = fadeIn(),

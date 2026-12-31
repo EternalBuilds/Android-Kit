@@ -3,6 +3,7 @@ package io.github.eternalbuilds.kit.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.DocumentsContract
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -64,7 +65,7 @@ fun canWriteFolder(context: Context, uri: String): Boolean =
 /** A readable name for a chosen folder, such as "Download/Backups". */
 fun folderLabel(uri: String, internalStorage: String): String {
   if (uri.isBlank()) return ""
-  val id = runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(uri)) }.getOrNull() ?: return uri
+  val id = runCatching { DocumentsContract.getTreeDocumentId(uri.toUri()) }.getOrNull() ?: return uri
   return id.substringAfter(':', id).ifBlank { internalStorage }
 }
 

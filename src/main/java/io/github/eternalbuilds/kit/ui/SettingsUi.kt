@@ -262,9 +262,9 @@ fun Banner(
     tone: BannerTone,
     title: String,
     text: String?,
+    modifier: Modifier = Modifier,
     action: String? = null,
     onAction: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
   val dark = isSystemInDarkTheme()
   val (bg, fg) =
