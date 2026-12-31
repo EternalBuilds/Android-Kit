@@ -8,8 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,11 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,19 +38,27 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 // ---------------------------------------------------------------------------------------------
 // A fast scroller for long lists, like the one in Android's Contacts and Files apps: a thumb at
-// the right edge that appears while the list scrolls and can be dragged to jump through it, with
-// a label beside it naming where you are, such as "M" or "29 Dec". Compose has no draggable
-// scroller of its own (Material 3's scrollbar only shows the position), so this is built on
-// LazyListState. It is an extra for touch users: the list itself still scrolls, and screen
-// readers use the list as usual, so the scroller is hidden from them.
+// the right edge that can be dragged to move through the list, with a label beside it naming
+// where you are, such as "M" or "29 Dec".
+//
+// Its position comes from the list's own ScrollIndicatorState, the same source Material 3's
+// scrollbar reads, so the thumb always matches the list: after a finger scroll, a drag of the
+// thumb, or a jump such as "scroll to top". Like a Material scrollbar, the thumb's length shows
+// how much of the list is on screen, and it fades in whenever the list moves and out after a
+// pause. Compose has no draggable scrollbar of its own, which is why this exists.
+//
+// It is an extra for touch users: the list still scrolls, and screen readers use the list as
+// usual, so the scroller is hidden from them.
 // ---------------------------------------------------------------------------------------------
 
-private val ThumbHeight = 48.dp
 private val ThumbWidth = 6.dp
+private val ThumbWidthDragging = 8.dp
+private val ThumbMinLength = 48.dp
 private val TouchWidth = 32.dp
 
 /**
@@ -60,57 +67,49 @@ private val TouchWidth = 32.dp
  */
 @Composable
 fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifier = Modifier) {
-  val scope = rememberCoroutineScope()
+  val indicator = state.scrollIndicatorState
   var dragging by remember { mutableStateOf(false) }
-  var dragFraction by remember { mutableFloatStateOf(0f) }
 
-  // How far through the list the top item is, from 0 to 1.
-  val fraction by remember {
+  // The share of the list on screen, and how far it is scrolled, from 0 to 1.
+  val visibleFraction by remember {
     derivedStateOf {
-      val info = state.layoutInfo
-      val total = info.totalItemsCount
-      val visible = info.visibleItemsInfo
-      if (total == 0 || visible.isEmpty()) return@derivedStateOf 0f
-      val first = visible.first()
-      val within = if (first.size > 0) (-first.offset).toFloat() / first.size else 0f
-      val scrollable = (total - visible.size).coerceAtLeast(1)
-      ((first.index + within) / scrollable).coerceIn(0f, 1f)
+      val i = indicator ?: return@derivedStateOf 1f
+      if (i.contentSize <= 0) 1f else (i.viewportSize.toFloat() / i.contentSize).coerceIn(0f, 1f)
     }
   }
-  val canScroll by remember { derivedStateOf { state.canScrollForward || state.canScrollBackward } }
-  // Read through derivedStateOf, so the scroller recomposes only when the top item changes.
+  val scrolled by remember {
+    derivedStateOf {
+      val i = indicator ?: return@derivedStateOf 0f
+      val range = i.contentSize - i.viewportSize
+      if (range <= 0) 0f else (i.scrollOffset.toFloat() / range).coerceIn(0f, 1f)
+    }
+  }
   val firstIndex by remember { derivedStateOf { state.firstVisibleItemIndex } }
+  if (visibleFraction >= 1f) return
 
-  // Shown while scrolling or dragging, then fades out.
+  // Shown whenever the list moves, however it moved, and while dragging; hidden after a pause.
   var shown by remember { mutableStateOf(false) }
-  LaunchedEffect(state.isScrollInProgress, dragging) {
-    if (state.isScrollInProgress || dragging) shown = true
-    else {
+  LaunchedEffect(state) {
+    snapshotFlow { indicator?.scrollOffset }.distinctUntilChanged().collectLatest {
+      shown = true
       delay(1500)
       shown = false
     }
   }
-  if (!canScroll) return
-  val alpha by animateFloatAsState(if (shown) 1f else 0f, label = "scroller")
+  val visible = shown || dragging
+  val alpha by animateFloatAsState(if (visible) 1f else 0f, label = "scroller")
 
   BoxWithConstraints(modifier.fillMaxHeight().width(TouchWidth + 140.dp)) {
     val density = LocalDensity.current
-    val trackPx = with(density) { (maxHeight - ThumbHeight).toPx() }.coerceAtLeast(1f)
-    val at = if (dragging) dragFraction else fraction
-    val thumbY = (at * trackPx).roundToInt()
+    val heightPx = with(density) { maxHeight.toPx() }
+    val thumbPx = (heightPx * visibleFraction).coerceIn(with(density) { ThumbMinLength.toPx() }, heightPx)
+    val trackPx = (heightPx - thumbPx).coerceAtLeast(1f)
+    val thumbY = (scrolled * trackPx).roundToInt()
 
-    fun jump(fractionTo: Float) {
-      dragFraction = fractionTo.coerceIn(0f, 1f)
-      val total = state.layoutInfo.totalItemsCount
-      val visible = state.layoutInfo.visibleItemsInfo.size
-      val index = (dragFraction * (total - visible).coerceAtLeast(0)).roundToInt().coerceIn(0, (total - 1).coerceAtLeast(0))
-      scope.launch { state.scrollToItem(index) }
-    }
-
-    // The label, beside the thumb, while scrolling or dragging.
+    // The label, beside the thumb.
     val text = if (alpha > 0f) label(firstIndex) else null
     AnimatedVisibility(
-        visible = shown && text != null,
+        visible = visible && text != null,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier =
@@ -134,33 +133,36 @@ fun FastScroller(state: LazyListState, label: (Int) -> String?, modifier: Modifi
       }
     }
 
-    // The thumb, in a wider touch area so it is easy to grab.
+    // The thumb, in a wider touch area so it is easy to grab. Dragging it scrolls the list by
+    // the same share of the list, so thumb and list move together.
     Box(
         Modifier.align(Alignment.TopEnd)
             .offset { IntOffset(0, thumbY) }
-            .size(TouchWidth, ThumbHeight)
+            .size(TouchWidth, with(density) { thumbPx.toDp() })
             .alpha(alpha)
             .clearAndSetSemantics {}
-            .pointerInput(trackPx) {
+            .pointerInput(state) {
               detectVerticalDragGestures(
-                  onDragStart = { dragging = true; dragFraction = fraction },
+                  onDragStart = { dragging = true },
                   onDragEnd = { dragging = false },
                   onDragCancel = { dragging = false },
               ) { change, amount ->
                 change.consume()
-                jump(dragFraction + amount / trackPx)
+                val i = indicator ?: return@detectVerticalDragGestures
+                val range = (i.contentSize - i.viewportSize).toFloat()
+                state.dispatchRawDelta(amount * range / trackPx)
               }
             },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopEnd,
     ) {
-      Row {
-        Box(
-            Modifier.size(ThumbWidth, ThumbHeight)
-                .background(
-                    if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    RoundedCornerShape(50),
-                ))
-      }
+      Box(
+          Modifier.padding(end = 4.dp)
+              .width(if (dragging) ThumbWidthDragging else ThumbWidth)
+              .height(with(density) { thumbPx.toDp() })
+              .background(
+                  if (dragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                  RoundedCornerShape(50),
+              ))
     }
   }
 }
