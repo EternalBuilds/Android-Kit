@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -160,6 +161,17 @@ fun CardControls(content: @Composable ColumnScope.() -> Unit) {
       verticalArrangement = Arrangement.spacedBy(12.dp),
       content = content,
   )
+}
+
+/**
+ * For Material buttons 40dp tall, such as segmented buttons: Material makes their touch area
+ * 48dp, 4dp of invisible space above and below. This keeps that touch area but lays the buttons
+ * out by what you see, so the padding and gaps around them match every other control.
+ */
+fun Modifier.visibleEdges(inset: Dp = 4.dp): Modifier = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints)
+  val px = inset.roundToPx()
+  layout(placeable.width, (placeable.height - 2 * px).coerceAtLeast(0)) { placeable.place(0, -px) }
 }
 
 /** A thin line between two rows of a card. */
