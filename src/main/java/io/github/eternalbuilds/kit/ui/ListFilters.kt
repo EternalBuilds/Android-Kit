@@ -342,7 +342,9 @@ fun formatMediumDate(date: LocalDate): String {
  * year when it isn't this year. Used for "Last backup …" in every EternalBuilds app.
  */
 fun formatShortDateTime(context: Context, at: java.time.LocalDateTime, today: LocalDate = LocalDate.now()): String =
-    at.toLocalDate().format(skeleton(if (at.year == today.year) "dMMM" else "dMMMyyyy")) + ", " +
+    // The year only when the date could be mistaken for one in the last year, so a backup made
+    // on 31 Dec still reads "31 Dec" on 1 Jan, and the line stays short.
+    at.toLocalDate().format(skeleton(if (at.toLocalDate().isAfter(today.minusMonths(11))) "dMMM" else "dMMMyyyy")) + ", " +
         formatTimeOfDay(context, at.toLocalTime())
 
 /** Today, Yesterday, or a date such as "Mon, 29 Dec", with the year when it isn't this year. */
