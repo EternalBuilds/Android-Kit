@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -291,6 +292,9 @@ fun Banner(
     modifier: Modifier = Modifier,
     action: String? = null,
     onAction: () -> Unit = {},
+    /** A quieter second choice, such as "Mark as read", shown before [action]. */
+    secondaryAction: String? = null,
+    onSecondaryAction: () -> Unit = {},
 ) {
   val dark = isSystemInDarkTheme()
   val (bg, fg) =
@@ -324,9 +328,22 @@ fun Banner(
           )
         }
       }
-      if (action != null) {
+      if (action != null && secondaryAction == null) {
         if (tone == BannerTone.NEUTRAL) TextButton(onClick = onAction) { Text(action) }
         else Button(onClick = onAction) { Text(action) }
+      }
+    }
+    // Two buttons go under the text, at the end, so the title keeps the full width.
+    if (secondaryAction != null) {
+      Row(
+          Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+      ) {
+        TextButton(onClick = onSecondaryAction, colors = ButtonDefaults.textButtonColors(contentColor = fg)) { Text(secondaryAction) }
+        if (action != null) {
+          if (tone == BannerTone.NEUTRAL) TextButton(onClick = onAction) { Text(action) }
+          else Button(onClick = onAction) { Text(action) }
+        }
       }
     }
   }
