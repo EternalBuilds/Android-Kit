@@ -11,6 +11,7 @@
     <string name="kit_licenses">Licenses</string>
     <string name="kit_licenses_summary">Open-source libraries used</string>
     <string name="kit_clear">Clear</string>
+    <string name="kit_done">Done</string>
     <string name="kit_clear_search">Clear search</string>
     <string name="kit_filter_date">Date</string>
     <string name="kit_filter_time">Time</string>
