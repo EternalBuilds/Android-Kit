@@ -337,6 +337,14 @@ fun formatMediumDate(date: LocalDate): String {
   return date.format(formatters.getOrPut("$locale|medium") { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) })
 }
 
+/**
+ * A moment in short form, such as "31 Dec, 6:48 PM" in the phone's language and clock, with the
+ * year when it isn't this year. Used for "Last backup …" in every EternalBuilds app.
+ */
+fun formatShortDateTime(context: Context, at: java.time.LocalDateTime, today: LocalDate = LocalDate.now()): String =
+    at.toLocalDate().format(skeleton(if (at.year == today.year) "dMMM" else "dMMMyyyy")) + ", " +
+        formatTimeOfDay(context, at.toLocalTime())
+
 /** Today, Yesterday, or a date such as "Mon, 29 Dec", with the year when it isn't this year. */
 fun formatDayHeading(context: Context, date: LocalDate, today: LocalDate = LocalDate.now()): String =
     when (date) {
