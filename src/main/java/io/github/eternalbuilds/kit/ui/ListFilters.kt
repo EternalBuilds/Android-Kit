@@ -8,10 +8,14 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -90,11 +94,29 @@ fun SearchBox(text: String, onText: (String) -> Unit, placeholder: String, modif
   )
 }
 
+// Fixed spacing for the filter area, so the gaps are the same whatever sits above or below:
+// every chip row has ChipRowGap above and below it, and the count line is always CountLineHeight
+// tall with its text (and pill, if any) centred, so nothing inside it changes its height.
+private val ChipRowGap = 8.dp
+private val CountLineHeight = 32.dp
+
 /** The chips under the search box, scrolling sideways when they don't fit. */
 @Composable
 fun FilterChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
   Row(
-      modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+      modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = ChipRowGap),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      content = content,
+  )
+}
+
+/** A second row of chips, such as All, Failed and Sent, wrapping onto more lines when needed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FilterChipWrapRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+  // The row above already leaves ChipRowGap under it, so this one only adds the gap below.
+  FlowRow(
+      modifier.fillMaxWidth().padding(bottom = ChipRowGap),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       content = content,
   )
@@ -240,12 +262,16 @@ fun <K> MultiChoiceChip(
 
 /** The centred line under the chips, such as "12 of 40" with a size pill after it. */
 @Composable
-fun ResultCount(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-  Box(modifier.fillMaxWidth().padding(top = 2.dp, bottom = 2.dp)) {
+fun ResultCount(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+  // A fixed height, so a size pill or none gives the same space above and below.
+  Box(modifier.fillMaxWidth().height(CountLineHeight)) {
     Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
       Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Spacer(Modifier.width(8.dp))
-      trailing()
+      // The gap only when there is something after the text, so plain text stays centred.
+      if (trailing != null) {
+        Spacer(Modifier.width(8.dp))
+        trailing()
+      }
     }
   }
 }

@@ -2,6 +2,7 @@ package io.github.eternalbuilds.kit.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -146,6 +147,19 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
   ) {
     Column(modifier = Modifier.padding(vertical = 4.dp), content = content)
   }
+}
+
+/**
+ * Controls inside a [SectionCard] that are not list rows, such as a count field or segmented
+ * buttons: the same padding in every card and every app, and the same gap between controls.
+ */
+@Composable
+fun CardControls(content: @Composable ColumnScope.() -> Unit) {
+  Column(
+      Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+      content = content,
+  )
 }
 
 /** A thin line between two rows of a card. */
